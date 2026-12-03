@@ -11,6 +11,9 @@ const Game = (() => {
     10: ["investigate", "investigate", "special_election", "execute", "execute"]
   };
 
+  const CHANCELLOR_CLAIMS = new Set(["LL", "LF", "FF"]);
+  const PRESIDENT_CLAIMS = new Set(["LLL", "LLF", "LFF", "FFF"]);
+  const INVESTIGATE_CLAIMS = new Set(["liberal", "fascist"]);
   function powerFor(playerCount, fascistCount) {
     if (fascistCount < 1 || fascistCount > 5) return null;
     return FASCIST_POWERS[playerCount][fascistCount - 1];
@@ -131,8 +134,11 @@ const Game = (() => {
       hitlerChecked: false,
       policy: null,
       vetoed: false,
+      chancellorClaim: null,
+      presidentClaim: null,
       power: null,
-      powerTarget: null
+      powerTarget: null,
+      powerClaim: null
     });
     state.phase = "vote";
   }
@@ -206,13 +212,8 @@ const Game = (() => {
     if (checkPolicyWin(state)) return;
 
     const power = event.policy === "fascist" ? powerFor(state.players.length, state.fascistPolicies) : null;
-    if (power) {
-      round.power = power;
-      state.phase = "power";
-    } else {
-      advancePresidency(state, round.president);
-      state.phase = "nominate";
-    }
+    if (power) round.power = power;
+    state.phase = "claim";
   }
 
   function applyVeto(state) {
@@ -221,8 +222,27 @@ const Game = (() => {
     const round = state.rounds[state.rounds.length - 1];
     round.vetoed = true;
     state.electionTracker += 1;
-    if (state.electionTracker >= 3) {
+    state.phase = "claim";
+  }
+
+  function applyClaim(state, event) {
+    if (state.phase !== "claim") throw new Error("Not waiting for policy claims.");
+    const chClaim = event.chancellorClaim ?? null;
+    const prClaim = event.presidentClaim ?? null;
+    if (chClaim !== null && !CHANCELLOR_CLAIMS.has(chClaim)) {
+      throw new Error("Invalid Chancellor claim.");
+    }
+    if (prClaim !== null && !PRESIDENT_CLAIMS.has(prClaim)) {
+      throw new Error("Invalid President claim.");
+    }
+    const round = state.rounds[state.rounds.length - 1];
+    round.chancellorClaim = chClaim;
+    round.presidentClaim = prClaim;
+
+    if (round.vetoed && state.electionTracker >= 3) {
       state.phase = "chaos";
+    } else if (round.power) {
+      state.phase = "power";
     } else {
       advancePresidency(state, round.president);
       state.phase = "nominate";
@@ -271,6 +291,11 @@ const Game = (() => {
     round.powerTarget = event.target;
 
     if (power === "investigate") {
+      const claim = event.claim ?? null;
+      if (claim !== null && !INVESTIGATE_CLAIMS.has(claim)) {
+        throw new Error("Investigation announcement must be 'liberal', 'fascist', or null.");
+      }
+      round.powerClaim = claim;
       advancePresidency(state, round.president);
       state.phase = "nominate";
     } else if (power === "special_election") {
@@ -298,6 +323,7 @@ const Game = (() => {
     hitler_check: applyHitlerCheck,
     enact: applyEnact,
     veto: applyVeto,
+    claim: applyClaim,
     chaos: applyChaos,
     power: applyPower
   };

@@ -54,6 +54,11 @@
     .btn:disabled { opacity: .35; cursor: default; }
     .btn.small { min-height: 36px; padding: 0 .7rem; font-size: .9rem; }
     .btn.icon { min-width: 42px; min-height: 42px; font-size: 1.2rem; padding: 0 .35rem; }
+    .btn.on { border-color: var(--accent); background: rgba(124, 108, 240, .28); }
+    .claim-group { margin: .75rem auto 0; max-width: 400px; }
+    .claim-group .claim-title { font-size: .88rem; color: var(--muted); margin-bottom: .35rem; }
+    .claim-btns { display: flex; gap: .4rem; }
+    .claim-btns .btn { flex: 1; padding: 0 .25rem; font-size: 1.05rem; letter-spacing: 1px; }
 
     #context {
       padding: .45rem .9rem; background: var(--panel); border-bottom: 1px solid var(--line);
@@ -190,6 +195,10 @@
       background: rgba(239, 68, 68, .12); font-weight: 600; padding: .3rem; font-size: .8rem;
     }
     table.grid tr.chaos-row.lib td { background: rgba(59, 130, 246, .14); }
+    table.grid tr.note-row td {
+      text-align: left; padding: .2rem .4rem .3rem 2rem; font-size: .76rem; color: var(--muted);
+      background: rgba(255, 255, 255, .02);
+    }
 
     /* Bottom Tabs */
     nav.tabs { display: flex; border-top: 1px solid var(--line); background: var(--panel); }
@@ -267,6 +276,8 @@
       firstPresident: 0,
       chancellor: null,
       ja: new Set(),
+      chancellorClaim: null,
+      presidentClaim: null,
       powerTarget: null,
       error: ""
     };
@@ -605,6 +616,64 @@
       return;
     }
 
+    if (state.phase === "claim") {
+      const round = state.rounds[state.rounds.length - 1];
+      const chOpts = [
+        { code: "LL", label: "🟦🟦" },
+        { code: "LF", label: "🟦🟥" },
+        { code: "FF", label: "🟥🟥" }
+      ];
+      const prOpts = [
+        { code: "LLL", label: "🟦🟦🟦" },
+        { code: "LLF", label: "🟦🟦🟥" },
+        { code: "LFF", label: "🟦🟥🟥" },
+        { code: "FFF", label: "🟥🟥🟥" }
+      ];
+      const hasAny = draft.chancellorClaim !== null || draft.presidentClaim !== null;
+
+      container.replaceChildren(
+        el("div", { class: "gov-banner" },
+          round.vetoed
+            ? `🚫 Vetoed (${state.players[round.president]} + ${state.players[round.chancellor]})`
+            : `${round.policy === "liberal" ? "🟦 Liberal" : "🟥 Fascist"} enacted (${state.players[round.president]} + ${state.players[round.chancellor]})`
+        ),
+        el("div", { class: "claim-group" },
+          el("div", { class: "claim-title" }, `1. 🏛️ ${state.players[round.chancellor]} (Chancellor) claimed receiving:`),
+          el("div", { class: "claim-btns" },
+            ...chOpts.map((o) => el("button", {
+              class: `btn ${draft.chancellorClaim === o.code ? "on" : ""}`,
+              onClick: () => {
+                draft.chancellorClaim = draft.chancellorClaim === o.code ? null : o.code;
+                renderCapture();
+              }
+            }, o.label))
+          )
+        ),
+        el("div", { class: "claim-group" },
+          el("div", { class: "claim-title" }, `2. 👑 ${state.players[round.president]} (President) claimed receiving:`),
+          el("div", { class: "claim-btns" },
+            ...prOpts.map((o) => el("button", {
+              class: `btn ${draft.presidentClaim === o.code ? "on" : ""}`,
+              onClick: () => {
+                draft.presidentClaim = draft.presidentClaim === o.code ? null : o.code;
+                renderCapture();
+              }
+            }, o.label))
+          )
+        ),
+        el("button", {
+          class: "btn primary",
+          onClick: () => commit({
+            type: "claim",
+            chancellorClaim: draft.chancellorClaim,
+            presidentClaim: draft.presidentClaim
+          })
+        }, hasAny ? "Save Claims" : "Skip Claims"),
+        el("p", { class: "error" }, draft.error)
+      );
+      return;
+    }
+
     if (state.phase === "chaos") {
       container.replaceChildren(
         el("div", { class: "gov-banner" }, "⚡ Election Tracker reached 3/3 — Chaos!"),
@@ -672,14 +741,32 @@
             onClick: () => commit({ type: "power", target: draft.powerTarget, isHitler: true })
           }, targetName ? `Execute ${targetName} (Hitler — Liberals Win)` : "Execute Hitler")
         );
+      } else if (round.power === "investigate") {
+        const targetName = draft.powerTarget !== null ? state.players[draft.powerTarget] : null;
+        actionArea.append(
+          el("button", {
+            class: "btn lib",
+            disabled: draft.powerTarget === null,
+            onClick: () => commit({ type: "power", target: draft.powerTarget, claim: "liberal" })
+          }, targetName ? `🔍 ${targetName} — Announced 🟦 Liberal` : "Tap a player to investigate"),
+          el("button", {
+            class: "btn fas",
+            disabled: draft.powerTarget === null,
+            onClick: () => commit({ type: "power", target: draft.powerTarget, claim: "fascist" })
+          }, targetName ? `🔍 ${targetName} — Announced 🟥 Fascist` : "Announced 🟥 Fascist"),
+          el("button", {
+            class: "btn",
+            disabled: draft.powerTarget === null,
+            onClick: () => commit({ type: "power", target: draft.powerTarget, claim: null })
+          }, targetName ? `🔍 ${targetName} — Unannounced` : "Unannounced")
+        );
       } else {
-        const verb = round.power === "investigate" ? "Investigate" : "Call Special Election for";
         actionArea.append(
           el("button", {
             class: "btn primary",
             disabled: draft.powerTarget === null,
             onClick: () => commit({ type: "power", target: draft.powerTarget })
-          }, draft.powerTarget !== null ? `${verb} ${state.players[draft.powerTarget]}` : "Tap a player")
+          }, draft.powerTarget !== null ? `Call Special Election for ${state.players[draft.powerTarget]}` : "Tap a player")
         );
       }
 
@@ -796,6 +883,27 @@
           ...cells,
           el("td", { class: "res" }, out)
         ));
+
+        const notes = [];
+        const fmtCards = (c) => c.replace(/L/g, "🟦").replace(/F/g, "🟥");
+        if (r.chancellorClaim) notes.push(`🏛️ ${fmtCards(r.chancellorClaim)}`);
+        if (r.presidentClaim) notes.push(`👑 ${fmtCards(r.presidentClaim)}`);
+        if (r.power && r.powerTarget !== null) {
+          const tName = state.players[r.powerTarget];
+          if (r.power === "investigate") {
+            const c = r.powerClaim === "liberal" ? "→🟦" : r.powerClaim === "fascist" ? "→🟥" : "";
+            notes.push(`🔍 ${tName}${c}`);
+          } else if (r.power === "execute") {
+            notes.push(`💀 ${tName}`);
+          } else if (r.power === "special_election") {
+            notes.push(`⚡ ${tName}`);
+          }
+        }
+        if (notes.length > 0) {
+          tbody.append(el("tr", { class: "note-row" },
+            el("td", { colspan: state.players.length + 2 }, notes.join("  ·  "))
+          ));
+        }
       }
     }
 
