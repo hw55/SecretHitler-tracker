@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f1115" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Secret Hitler" />
+  <title>Secret Hitler Tracker</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #1a1d24;
+      --line: #2a2e37;
+      --text: #e8e8ec;
+      --muted: #8b8f9a;
+      --accent: #7c6cf0;
+      --lib: #3b82f6;
+      --lib-bg: rgba(59, 130, 246, .22);
+      --fas: #ef4444;
+      --fas-bg: rgba(239, 68, 68, .22);
+      --ja: #3fb950;
+      --ja-bg: rgba(63, 185, 80, .22);
+      --nein: #f85149;
+      --nein-bg: rgba(248, 81, 73, .18);
+      --gov: #2f3f6e;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; background: var(--bg); color: var(--text);
+      font: 16px/1.4 system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    #app { display: flex; flex-direction: column; height: 100dvh; }
+
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: .55rem .9rem; border-bottom: 1px solid var(--line);
+    }
+    header h1 { font-size: 1.15rem; margin: 0; display: flex; align-items: center; gap: .4rem; }
+    header .actions { display: flex; gap: .3rem; }
+
+    .btn {
+      min-height: 44px; padding: 0 1rem; border-radius: 10px;
+      border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; width: 100%; margin-top: .75rem; }
+    .btn.lib { background: var(--lib-bg); border-color: var(--lib); font-weight: 700; width: 100%; }
+    .btn.fas { background: var(--fas-bg); border-color: var(--fas); font-weight: 700; width: 100%; }
+    .btn:disabled { opacity: .35; cursor: default; }
+    .btn.small { min-height: 36px; padding: 0 .7rem; font-size: .9rem; }
+    .btn.icon { min-width: 42px; min-height: 42px; font-size: 1.2rem; padding: 0 .35rem; }
+    .btn.on { border-color: var(--accent); background: rgba(124, 108, 240, .28); }
+    .claim-group { margin: .75rem auto 0; max-width: 400px; }
+    .claim-group .claim-title { font-size: .88rem; color: var(--muted); margin-bottom: .35rem; }
+    .claim-btns { display: flex; gap: .4rem; }
+    .claim-btns .btn { flex: 1; padding: 0 .25rem; font-size: 1.05rem; letter-spacing: 1px; }
+
+    #context {
+      padding: .45rem .9rem; background: var(--panel); border-bottom: 1px solid var(--line);
+      font-size: .9rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem;
+    }
+    #context:empty { display: none; }
+    .ctx-badges { display: flex; gap: .6rem; align-items: center; font-variant-numeric: tabular-nums; }
+    .badge-lib { color: var(--lib); font-weight: 700; }
+    .badge-fas { color: var(--fas); font-weight: 700; }
+    .badge-chaos { color: var(--muted); }
+    .badge-chaos.hot { color: var(--fas); font-weight: 700; }
+
+    #screens { flex: 1; display: flex; overflow: hidden; }
+    .screen { flex: 0 0 100%; overflow-y: auto; padding: .9rem; transition: transform .22s ease-out; }
+    .screen.review { padding: .65rem .45rem; }
+
+    .hint { color: var(--muted); font-size: .9rem; margin: .2rem 0 .7rem; text-align: center; }
+    .error { color: var(--fas); min-height: 1.3em; margin-top: .4rem; text-align: center; font-size: .9rem; }
+
+    /* Setup */
+    .names { display: flex; flex-direction: column; gap: .4rem; }
+    .names .seat-row { display: flex; align-items: center; gap: .4rem; }
+    .names .seat-no { width: 1.4rem; color: var(--muted); font-size: .85rem; text-align: right; }
+    .names input {
+      flex: 1; min-width: 0; min-height: 44px; padding: 0 .65rem; border-radius: 10px;
+      border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit;
+    }
+    .names .king-pick {
+      min-width: 44px; min-height: 44px; border-radius: 10px;
+      border: 1px solid var(--line); background: var(--panel); opacity: .45;
+    }
+    .names .king-pick.on { opacity: 1; background: var(--accent); border-color: var(--accent); }
+    .names .rm-btn {
+      min-width: 38px; min-height: 44px; border-radius: 10px;
+      border: 1px solid var(--line); background: var(--panel); color: var(--muted);
+    }
+    .setup-controls { display: flex; gap: .5rem; margin-top: .6rem; }
+    .setup-controls .btn { flex: 1; }
+
+    /* Circular Table */
+    .ring { position: relative; width: min(100%, calc(100dvh - 335px)); aspect-ratio: 1; margin: .25rem auto; }
+    .seat {
+      position: absolute; width: 66px; transform: translate(-50%, -50%);
+      display: flex; flex-direction: column; align-items: center; gap: .15rem;
+      background: none; border: 0; padding: 0;
+    }
+    .seat .token {
+      width: 50px; height: 50px; border-radius: 50%; border: 3px solid var(--line); background: var(--panel);
+      display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.05rem; position: relative;
+    }
+    .seat .name {
+      font-size: .72rem; line-height: 1.1; max-width: 66px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted);
+    }
+    .seat .crown { position: absolute; top: -14px; right: -8px; font-size: .95rem; }
+    .seat .chanc-badge { position: absolute; bottom: -10px; right: -10px; font-size: .95rem; }
+    .seat .term-badge { position: absolute; bottom: -10px; left: -10px; font-size: .85rem; }
+
+    .seat.selected .token { border-color: var(--accent); background: rgba(124, 108, 240, .35); }
+    .seat.selected .name { color: var(--text); font-weight: 600; }
+    .seat.dim { opacity: .35; cursor: default; }
+    .seat.dead { opacity: .28; cursor: default; }
+    .seat.dead .name { text-decoration: line-through; }
+    .seat.ja .token { border-color: var(--ja); background: var(--ja-bg); color: var(--ja); }
+    .seat.nein .token { border-color: rgba(248, 81, 73, .5); background: var(--nein-bg); color: var(--nein); }
+    .seat.gov .name { color: var(--text); font-weight: 600; }
+
+    .center {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      text-align: center; width: 48%; pointer-events: none;
+    }
+    .center .big { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+    .center .sub { font-size: .82rem; color: var(--muted); margin-top: .2rem; }
+    .center.verdict {
+      width: 42%; aspect-ratio: 1; border-radius: 50%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .center.verdict.pass { background: rgba(63, 185, 80, .25); border: 2px solid var(--ja); }
+    .center.verdict.fail { background: rgba(248, 81, 73, .22); border: 2px solid var(--nein); }
+
+    .presets { display: flex; gap: .4rem; justify-content: center; margin-bottom: .35rem; }
+    .presets .btn { min-height: 38px; padding: 0 .75rem; font-size: .9rem; }
+
+    .choice-stack { display: flex; flex-direction: column; gap: .65rem; max-width: 380px; margin: .75rem auto 0; }
+    .choice-stack .btn { min-height: 54px; font-size: 1.05rem; }
+    .gov-banner {
+      text-align: center; padding: .6rem .8rem; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--line); margin-bottom: .75rem; font-size: .95rem;
+    }
+
+    .over { text-align: center; padding-top: 2rem; }
+    .over .winner { font-size: 2rem; font-weight: 800; margin-bottom: .4rem; }
+    .over .lib { color: var(--lib); }
+    .over .fas { color: var(--fas); }
+
+    /* Review Screen */
+    .boards { display: flex; flex-direction: column; gap: .45rem; margin-bottom: .65rem; }
+    .track { display: flex; align-items: center; gap: .3rem; }
+    .track-label { width: 1.6rem; text-align: center; font-size: 1rem; }
+    .slots { flex: 1; display: grid; gap: .25rem; }
+    .slots.lib { grid-template-columns: repeat(5, 1fr); }
+    .slots.fas { grid-template-columns: repeat(6, 1fr); }
+    .slot {
+      height: 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel);
+      display: flex; align-items: center; justify-content: center; font-size: .8rem; color: var(--muted);
+    }
+    .slot.filled.lib { background: var(--lib); border-color: var(--lib); color: #fff; font-weight: 700; }
+    .slot.filled.fas { background: var(--fas); border-color: var(--fas); color: #fff; font-weight: 700; }
+
+    .tracker-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: .2rem .35rem; font-size: .82rem; color: var(--muted);
+    }
+    .pips { display: flex; gap: .35rem; align-items: center; }
+    .pip { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); }
+    .pip.on { background: var(--fas); border-color: var(--fas); }
+
+    .grid-wrap { overflow-x: auto; }
+    table.grid { width: 100%; border-collapse: collapse; font-size: .82rem; table-layout: fixed; }
+    table.grid th, table.grid td {
+      text-align: center; padding: .28rem .1rem; border-bottom: 1px solid var(--line);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    table.grid th.pcol {
+      writing-mode: vertical-rl; transform: rotate(180deg); height: 56px;
+      font-weight: 600; font-size: .78rem; padding: .2rem 0;
+    }
+    table.grid th.pcol.dead { opacity: .35; text-decoration: line-through; }
+    table.grid td.rno { width: 26px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    table.grid td.res { width: 42px; font-size: .85rem; }
+    table.grid td.gov { background: var(--gov); }
+    table.grid td.deadcell { opacity: .25; }
+    table.grid tr.chaos-row td {
+      background: rgba(239, 68, 68, .12); font-weight: 600; padding: .3rem; font-size: .8rem;
+    }
+    table.grid tr.chaos-row.lib td { background: rgba(59, 130, 246, .14); }
+    table.grid tr.note-row td {
+      text-align: left; padding: .2rem .4rem .3rem 2rem; font-size: .76rem; color: var(--muted);
+      background: rgba(255, 255, 255, .02);
+    }
+
+    /* Bottom Tabs */
+    nav.tabs { display: flex; border-top: 1px solid var(--line); background: var(--panel); }
+    nav.tabs button {
+      flex: 1; min-height: 48px; border: 0; background: none; color: var(--muted);
+      font-weight: 600; border-top: 3px solid transparent;
+    }
+    nav.tabs button.on { color: var(--text); border-top-color: var(--accent); }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🏛️ Secret Hitler</h1>
+    <div class="actions">
+      <button class="btn icon" id="btn-undo" title="Undo">⏪</button>
+      <button class="btn icon" id="btn-save" title="Save JSON">💾</button>
+      <button class="btn icon" id="btn-load" title="Load JSON">📂</button>
+      <button class="btn icon" id="btn-new" title="New Game">🎲</button>
+      <input type="file" id="file-load" accept="application/json,.json" hidden />
+    </div>
+  </header>
+
+  <div id="context"></div>
+
+  <div id="screens">
+    <section class="screen capture" id="screen-capture"></section>
+    <section class="screen review" id="screen-review"></section>
+  </div>
+
+  <nav class="tabs">
+    <button id="tab-capture" class="on">✍️ Capture</button>
+    <button id="tab-review">📊 Review</button>
+  </nav>
+</div>
+
+<script src="game.js"></script>
+<script>
+(() => {
+  const STORAGE_KEY = "sh-tracker-events-v1";
+  const POWER_INFO = {
+    investigate: { icon: "🔍", label: "Investigate Loyalty", desc: "President checks a player's party membership." },
+    peek: { icon: "👁️", label: "Policy Peek", desc: "President secretly views the top 3 policy cards." },
+    special_election: { icon: "⚡", label: "Call Special Election", desc: "President picks the next Presidential candidate." },
+    execute: { icon: "💀", label: "Execution", desc: "President permanently eliminates a player." }
+  };
+
+  let events = loadStoredEvents();
+  let activeTab = "capture";
+  let draft = resetDraft();
+
+  function loadStoredEvents() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return Game.create();
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        Game.replay(parsed);
+        return parsed;
+      }
+    } catch (_) {}
+    return Game.create();
+  }
+
+  function saveEvents(next) {
+    events = next;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(events)); } catch (_) {}
+    draft = resetDraft();
+    render();
+  }
+
+  function resetDraft() {
+    return {
+      names: ["Ann", "Bob", "Cal", "Dee", "Eve", "Fay", "Gus"],
+      firstPresident: 0,
+      chancellor: null,
+      ja: new Set(),
+      chancellorClaim: null,
+      presidentClaim: null,
+      powerTarget: null,
+      error: ""
+    };
+  }
+
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === "class") node.className = v;
+        else if (k === "style") node.style.cssText = v;
+        else if (k.startsWith("on")) node.addEventListener(k.slice(2).toLowerCase(), v);
+        else if (v !== false && v !== null && v !== undefined) node.setAttribute(k, v);
+      }
+    }
+    for (const c of children) {
+      if (c === null || c === undefined || c === false) continue;
+      node.append(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+    }
+    return node;
+  }
+
+  function commit(event) {
+    try {
+      saveEvents(Game.append(events, event));
+    } catch (err) {
+      draft.error = err.message;
+      renderCapture();
+    }
+  }
+
+  function setTab(tab) {
+    activeTab = tab;
+    const shift = tab === "capture" ? "0%" : "-100%";
+    document.getElementById("screen-capture").style.transform = `translateX(${shift})`;
+    document.getElementById("screen-review").style.transform = `translateX(${shift})`;
+    document.getElementById("tab-capture").classList.toggle("on", tab === "capture");
+    document.getElementById("tab-review").classList.toggle("on", tab === "review");
+  }
+
+  // Swipe between Capture & Review
+  let touchStartX = null;
+  let touchStartY = null;
+  const screensEl = document.getElementById("screens");
+  screensEl.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  screensEl.addEventListener("touchend", (e) => {
+    if (touchStartX === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    touchStartX = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      setTab(dx < 0 ? "review" : "capture");
+    }
+  }, { passive: true });
+
+  document.getElementById("tab-capture").addEventListener("click", () => setTab("capture"));
+  document.getElementById("tab-review").addEventListener("click", () => setTab("review"));
+
+  document.getElementById("btn-undo").addEventListener("click", () => {
+    if (events.length === 0) return;
+    saveEvents(events.slice(0, -1));
+  });
+
+  document.getElementById("btn-new").addEventListener("click", () => {
+    if (events.length > 0 && !confirm("Start a new game? Current progress will be cleared.")) return;
+    saveEvents(Game.create());
+    setTab("capture");
+  });
+
+  document.getElementById("btn-save").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(events, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `secret-hitler-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  document.getElementById("btn-load").addEventListener("click", () => document.getElementById("file-load").click());
+  document.getElementById("file-load").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      Game.replay(parsed);
+      saveEvents(parsed);
+    } catch (err) {
+      alert("Invalid save file: " + err.message);
+    }
+  });
+
+  function renderContext(state) {
+    const ctx = document.getElementById("context");
+    if (!state.players) {
+      ctx.replaceChildren();
+      return;
+    }
+    const pres = state.players[state.currentPresident];
+    const badges = el("div", { class: "ctx-badges" },
+      el("span", { class: "badge-lib" }, `🟦 ${state.liberalPolicies}/5`),
+      el("span", { class: "badge-fas" }, `🟥 ${state.fascistPolicies}/6`),
+      el("span", { class: `badge-chaos ${state.electionTracker === 2 ? "hot" : ""}` }, `ET ${state.electionTracker}/3`)
+    );
+    const presLabel = state.winner
+      ? el("span", null, state.winner.team === "liberal" ? "🟦 Liberals Won" : "🟥 Fascists Won")
+      : el("span", null, `${state.currentIsSpecial ? "⚡" : ""}👑 ${pres}`);
+    ctx.replaceChildren(badges, presLabel);
+  }
+
+  function renderRing(state, { onTap, seatClass, centerNode, badgesFor }) {
+    const n = state.players.length;
+    const ring = el("div", { class: "ring" });
+    state.players.forEach((name, i) => {
+      const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+      const x = 50 + 40 * Math.cos(angle);
+      const y = 50 + 40 * Math.sin(angle);
+      const cls = ["seat", seatClass(i)].filter(Boolean).join(" ");
+      const b = badgesFor ? badgesFor(i) : {};
+      const token = el("div", { class: "token" },
+        name.slice(0, 2).toUpperCase(),
+        b.crown ? el("span", { class: "crown" }, "👑") : null,
+        b.chanc ? el("span", { class: "chanc-badge" }, "🏛️") : null,
+        b.term ? el("span", { class: "term-badge" }, b.term) : null
+      );
+      const btn = el("button", {
+        class: cls,
+        style: `left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;`,
+        onClick: () => onTap && onTap(i)
+      }, token, el("span", { class: "name" }, name));
+      ring.append(btn);
+    });
+    if (centerNode) ring.append(centerNode);
+    return ring;
+  }
+
+  function renderSetup(container) {
+    const list = el("div", { class: "names" });
+    draft.names.forEach((name, i) => {
+      const input = el("input", {
+        value: name,
+        placeholder: `Player ${i + 1}`,
+        onInput: (e) => { draft.names[i] = e.target.value; }
+      });
+      const kingBtn = el("button", {
+        class: `king-pick ${draft.firstPresident === i ? "on" : ""}`,
+        title: "First President",
+        onClick: () => { draft.firstPresident = i; renderCapture(); }
+      }, "👑");
+      const rmBtn = el("button", {
+        class: "rm-btn",
+        disabled: draft.names.length <= 5,
+        onClick: () => {
+          draft.names.splice(i, 1);
+          if (draft.firstPresident >= draft.names.length) draft.firstPresident = 0;
+          renderCapture();
+        }
+      }, "✕");
+      list.append(el("div", { class: "seat-row" }, el("span", { class: "seat-no" }, i + 1), input, kingBtn, rmBtn));
+    });
+
+    const addBtn = el("button", {
+      class: "btn",
+      disabled: draft.names.length >= 10,
+      onClick: () => {
+        draft.names.push(`Player ${draft.names.length + 1}`);
+        renderCapture();
+      }
+    }, "+ Add Player");
+
+    const startBtn = el("button", {
+      class: "btn primary",
+      onClick: () => commit({ type: "setup", players: draft.names, firstPresident: draft.firstPresident })
+    }, `Start ${draft.names.length}-Player Game`);
+
+    container.replaceChildren(
+      el("p", { class: "hint" }, "Enter 5–10 players in clockwise seating order and pick the first President (👑)."),
+      list,
+      el("div", { class: "setup-controls" }, addBtn),
+      startBtn,
+      el("p", { class: "error" }, draft.error)
+    );
+  }
+
+  function renderCapture() {
+    const container = document.getElementById("screen-capture");
+    const state = Game.replay(events);
+
+    if (state.phase === "setup") {
+      renderSetup(container);
+      return;
+    }
+
+    if (state.phase === "nominate") {
+      const eligible = new Set(state.eligibleChancellors);
+      const limited = new Set(state.termLimited);
+      const ring = renderRing(state, {
+        onTap: (i) => {
+          if (!eligible.has(i)) return;
+          draft.chancellor = draft.chancellor === i ? null : i;
+          draft.error = "";
+          renderCapture();
+        },
+        seatClass: (i) => {
+          if (state.dead[i]) return "dead";
+          if (i === draft.chancellor) return "selected";
+          if (!eligible.has(i)) return "dim";
+          return "";
+        },
+        badgesFor: (i) => ({
+          crown: i === state.currentPresident,
+          chanc: i === draft.chancellor,
+          term: state.dead[i] ? "💀" : limited.has(i) ? "🚫" : null
+        }),
+        centerNode: el("div", { class: "center" },
+          el("div", { class: "big" }, draft.chancellor !== null ? state.players[draft.chancellor] : "?"),
+          el("div", { class: "sub" }, `${state.players[state.currentPresident]} nominates`)
+        )
+      });
+
+      const confirmBtn = el("button", {
+        class: "btn primary",
+        disabled: draft.chancellor === null,
+        onClick: () => commit({ type: "nominate", chancellor: draft.chancellor })
+      }, draft.chancellor !== null ? `Nominate ${state.players[draft.chancellor]}` : "Tap an eligible Chancellor");
+
+      container.replaceChildren(
+        el("p", { class: "hint" }, "Tap an eligible player to nominate as Chancellor (🚫 = term-limited)."),
+        ring,
+        confirmBtn,
+        el("p", { class: "error" }, draft.error)
+      );
+      return;
+    }
+
+    if (state.phase === "vote") {
+      const round = state.rounds[state.rounds.length - 1];
+      const jaCount = draft.ja.size;
+      const passes = jaCount > state.aliveCount / 2;
+
+      const presets = el("div", { class: "presets" },
+        el("button", {
+          class: "btn",
+          onClick: () => { draft.ja.clear(); renderCapture(); }
+        }, "All Nein"),
+        el("button", {
+          class: "btn",
+          onClick: () => {
+            draft.ja = new Set([round.president, round.chancellor]);
+            renderCapture();
+          }
+        }, "Gov Only"),
+        el("button", {
+          class: "btn",
+          onClick: () => {
+            draft.ja = new Set(state.players.map((_, i) => i).filter((i) => !state.dead[i]));
+            renderCapture();
+          }
+        }, "All Ja")
+      );
+
+      const ring = renderRing(state, {
+        onTap: (i) => {
+          if (state.dead[i]) return;
+          if (draft.ja.has(i)) draft.ja.delete(i);
+          else draft.ja.add(i);
+          renderCapture();
+        },
+        seatClass: (i) => {
+          if (state.dead[i]) return "dead";
+          const v = draft.ja.has(i) ? "ja" : "nein";
+          const g = (i === round.president || i === round.chancellor) ? "gov" : "";
+          return `${v} ${g}`.trim();
+        },
+        badgesFor: (i) => ({
+          crown: i === round.president,
+          chanc: i === round.chancellor,
+          term: state.dead[i] ? "💀" : null
+        }),
+        centerNode: el("div", { class: `center verdict ${passes ? "pass" : "fail"}` },
+          el("div", { class: "big" }, `${jaCount}/${state.aliveCount}`),
+          el("div", { class: "sub" }, passes ? "JA PASSES" : "NEIN FAILS")
+        )
+      });
+
+      const commitBtn = el("button", {
+        class: "btn primary",
+        onClick: () => commit({ type: "vote", ja: [...draft.ja] })
+      }, `Record Vote (${jaCount} Ja · ${state.aliveCount - jaCount} Nein)`);
+
+      container.replaceChildren(
+        presets,
+        ring,
+        commitBtn,
+        el("p", { class: "error" }, draft.error)
+      );
+      return;
+    }
+
+    if (state.phase === "hitler_check") {
+      const round = state.rounds[state.rounds.length - 1];
+      const chancName = state.players[round.chancellor];
+      container.replaceChildren(
+        el("div", { class: "gov-banner" },
+          el("strong", null, `${chancName}`),
+          " was elected Chancellor with 3+ Fascist policies enacted."
+        ),
+        el("p", { class: "hint" }, `Is ${chancName} Hitler?`),
+        el("div", { class: "choice-stack" },
+          el("button", { class: "btn lib", onClick: () => commit({ type: "hitler_check", isHitler: false }) }, `Not Hitler — Continue to Legislative`),
+          el("button", { class: "btn fas", onClick: () => commit({ type: "hitler_check", isHitler: true }) }, `Yes, Hitler — Fascists Win`)
+        )
+      );
+      return;
+    }
+
+    if (state.phase === "legislative") {
+      const round = state.rounds[state.rounds.length - 1];
+      const stack = el("div", { class: "choice-stack" },
+        el("button", { class: "btn lib", onClick: () => commit({ type: "enact", policy: "liberal" }) }, "🟦 Enact Liberal Policy"),
+        el("button", { class: "btn fas", onClick: () => commit({ type: "enact", policy: "fascist" }) }, "🟥 Enact Fascist Policy")
+      );
+      if (state.vetoUnlocked) {
+        stack.append(el("button", { class: "btn", onClick: () => commit({ type: "veto" }) }, "🚫 Veto Agenda (+1 Election Tracker)"));
+      }
+      container.replaceChildren(
+        el("div", { class: "gov-banner" }, `👑 ${state.players[round.president]}  +  🏛️ ${state.players[round.chancellor]}`),
+        el("p", { class: "hint" }, "Record the enacted policy (or Veto if both agreed)."),
+        stack,
+        el("p", { class: "error" }, draft.error)
+      );
+      return;
+    }
+
+    if (state.phase === "claim") {
+      const round = state.rounds[state.rounds.length - 1];
+      const chOpts = [
+        { code: "LL", label: "🟦🟦" },
+        { code: "LF", label: "🟦🟥" },
+        { code: "FF", label: "🟥🟥" }
+      ];
+      const prOpts = [
+        { code: "LLL", label: "🟦🟦🟦" },
+        { code: "LLF", label: "🟦🟦🟥" },
+        { code: "LFF", label: "🟦🟥🟥" },
+        { code: "FFF", label: "🟥🟥🟥" }
+      ];
+      const hasAny = draft.chancellorClaim !== null || draft.presidentClaim !== null;
+
+      container.replaceChildren(
+        el("div", { class: "gov-banner" },
+          round.vetoed
+            ? `🚫 Vetoed (${state.players[round.president]} + ${state.players[round.chancellor]})`
+            : `${round.policy === "liberal" ? "🟦 Liberal" : "🟥 Fascist"} enacted (${state.players[round.president]} + ${state.players[round.chancellor]})`
+        ),
+        el("div", { class: "claim-group" },
+          el("div", { class: "claim-title" }, `1. 🏛️ ${state.players[round.chancellor]} (Chancellor) claimed receiving:`),
+          el("div", { class: "claim-btns" },
+            ...chOpts.map((o) => el("button", {
+              class: `btn ${draft.chancellorClaim === o.code ? "on" : ""}`,
+              onClick: () => {
+                draft.chancellorClaim = draft.chancellorClaim === o.code ? null : o.code;
+                renderCapture();
+              }
+            }, o.label))
+          )
+        ),
+        el("div", { class: "claim-group" },
+          el("div", { class: "claim-title" }, `2. 👑 ${state.players[round.president]} (President) claimed receiving:`),
+          el("div", { class: "claim-btns" },
+            ...prOpts.map((o) => el("button", {
+              class: `btn ${draft.presidentClaim === o.code ? "on" : ""}`,
+              onClick: () => {
+                draft.presidentClaim = draft.presidentClaim === o.code ? null : o.code;
+                renderCapture();
+              }
+            }, o.label))
+          )
+        ),
+        el("button", {
+          class: "btn primary",
+          onClick: () => commit({
+            type: "claim",
+            chancellorClaim: draft.chancellorClaim,
+            presidentClaim: draft.presidentClaim
+          })
+        }, hasAny ? "Save Claims" : "Skip Claims"),
+        el("p", { class: "error" }, draft.error)
+      );
+      return;
+    }
+
+    if (state.phase === "chaos") {
+      container.replaceChildren(
+        el("div", { class: "gov-banner" }, "⚡ Election Tracker reached 3/3 — Chaos!"),
+        el("p", { class: "hint" }, "Top policy is enacted automatically (no Presidential power)."),
+        el("div", { class: "choice-stack" },
+          el("button", { class: "btn lib", onClick: () => commit({ type: "chaos", policy: "liberal" }) }, "🟦 Chaos Policy: Liberal"),
+          el("button", { class: "btn fas", onClick: () => commit({ type: "chaos", policy: "fascist" }) }, "🟥 Chaos Policy: Fascist")
+        )
+      );
+      return;
+    }
+
+    if (state.phase === "power") {
+      const round = state.rounds[state.rounds.length - 1];
+      const info = POWER_INFO[round.power];
+      const banner = el("div", { class: "gov-banner" },
+        el("strong", null, `${info.icon} ${info.label}`),
+        el("div", { class: "hint", style: "margin:.25rem 0 0;" }, info.desc)
+      );
+
+      if (round.power === "peek") {
+        container.replaceChildren(
+          banner,
+          el("div", { class: "choice-stack" },
+            el("button", { class: "btn primary", onClick: () => commit({ type: "power" }) }, `Done (${state.players[round.president]} peeked)`)
+          )
+        );
+        return;
+      }
+
+      const ring = renderRing(state, {
+        onTap: (i) => {
+          if (state.dead[i] || i === round.president) return;
+          draft.powerTarget = draft.powerTarget === i ? null : i;
+          renderCapture();
+        },
+        seatClass: (i) => {
+          if (state.dead[i]) return "dead";
+          if (i === round.president) return "dim";
+          if (i === draft.powerTarget) return "selected";
+          return "";
+        },
+        badgesFor: (i) => ({
+          crown: i === round.president,
+          term: state.dead[i] ? "💀" : null
+        }),
+        centerNode: el("div", { class: "center" },
+          el("div", { class: "big" }, draft.powerTarget !== null ? state.players[draft.powerTarget] : "?"),
+          el("div", { class: "sub" }, `${info.icon} Target`)
+        )
+      });
+
+      const actionArea = el("div", { class: "choice-stack" });
+      if (round.power === "execute") {
+        const targetName = draft.powerTarget !== null ? state.players[draft.powerTarget] : null;
+        actionArea.append(
+          el("button", {
+            class: "btn primary",
+            disabled: draft.powerTarget === null,
+            onClick: () => commit({ type: "power", target: draft.powerTarget, isHitler: false })
+          }, targetName ? `Execute ${targetName} (Not Hitler)` : "Tap a player to execute"),
+          el("button", {
+            class: "btn lib",
+            disabled: draft.powerTarget === null,
+            onClick: () => commit({ type: "power", target: draft.powerTarget, isHitler: true })
+          }, targetName ? `Execute ${targetName} (Hitler — Liberals Win)` : "Execute Hitler")
+        );
+      } else if (round.power === "investigate") {
+        const targetName = draft.powerTarget !== null ? state.players[draft.powerTarget] : null;
+        actionArea.append(
+          el("button", {
+            class: "btn lib",
+            disabled: draft.powerTarget === null,
+            onClick: () => commit({ type: "power", target: draft.powerTarget, claim: "liberal" })
+          }, targetName ? `🔍 ${targetName} — Announced 🟦 Liberal` : "Tap a player to investigate"),
+          el("button", {
+            class: "btn fas",
+            disabled: draft.powerTarget === null,
+            onClick: () => commit({ type: "power", target: draft.powerTarget, claim: "fascist" })
+          }, targetName ? `🔍 ${targetName} — Announced 🟥 Fascist` : "Announced 🟥 Fascist"),
+          el("button", {
+            class: "btn",
+            disabled: draft.powerTarget === null,
+            onClick: () => commit({ type: "power", target: draft.powerTarget, claim: null })
+          }, targetName ? `🔍 ${targetName} — Unannounced` : "Unannounced")
+        );
+      } else {
+        actionArea.append(
+          el("button", {
+            class: "btn primary",
+            disabled: draft.powerTarget === null,
+            onClick: () => commit({ type: "power", target: draft.powerTarget })
+          }, draft.powerTarget !== null ? `Call Special Election for ${state.players[draft.powerTarget]}` : "Tap a player")
+        );
+      }
+
+      container.replaceChildren(banner, ring, actionArea, el("p", { class: "error" }, draft.error));
+      return;
+    }
+
+    if (state.phase === "over") {
+      const isLib = state.winner.team === "liberal";
+      container.replaceChildren(
+        el("div", { class: "over" },
+          el("div", { class: `winner ${isLib ? "lib" : "fas"}` }, isLib ? "🟦 Liberals Win!" : "🟥 Fascists Win!"),
+          el("p", { class: "hint" }, state.winner.reason),
+          el("button", {
+            class: "btn primary",
+            onClick: () => { saveEvents(Game.create()); }
+          }, "Start New Game")
+        )
+      );
+    }
+  }
+
+  function renderReview() {
+    const container = document.getElementById("screen-review");
+    const state = Game.replay(events);
+
+    if (!state.players) {
+      container.replaceChildren(el("p", { class: "hint" }, "Start a game on the Capture tab."));
+      return;
+    }
+
+    // Policy Boards
+    const libSlots = el("div", { class: "slots lib" });
+    for (let i = 0; i < 5; i++) {
+      const filled = i < state.liberalPolicies;
+      libSlots.append(el("div", { class: `slot ${filled ? "filled lib" : ""}` }, filled ? "🟦" : ""));
+    }
+
+    const fasSlots = el("div", { class: "slots fas" });
+    const powers = state.boardPowers;
+    for (let i = 0; i < 6; i++) {
+      const filled = i < state.fascistPolicies;
+      let icon = "";
+      if (i === 5) icon = "🏆";
+      else if (powers[i]) icon = POWER_INFO[powers[i]].icon;
+      if (i === 4) icon = filled ? "🟥" : "💀🚫";
+      fasSlots.append(el("div", { class: `slot ${filled ? "filled fas" : ""}` }, filled ? "🟥" : icon));
+    }
+
+    const pips = el("div", { class: "pips" },
+      el("span", null, "Election Tracker:"),
+      ...[0, 1, 2].map((i) => el("span", { class: `pip ${i < state.electionTracker ? "on" : ""}` }))
+    );
+
+    const boards = el("div", { class: "boards" },
+      el("div", { class: "track" }, el("span", { class: "track-label" }, "🟦"), libSlots),
+      el("div", { class: "track" }, el("span", { class: "track-label" }, "🟥"), fasSlots),
+      el("div", { class: "tracker-row" },
+        pips,
+        el("span", null, `${state.aliveCount}/${state.players.length} alive`)
+      )
+    );
+
+    // Vote & History Grid
+    const headRow = el("tr", null,
+      el("th", { class: "rno" }, "#"),
+      ...state.players.map((name, i) =>
+        el("th", { class: `pcol ${state.dead[i] ? "dead" : ""}` }, name)
+      ),
+      el("th", { class: "res" }, "Out")
+    );
+
+    const tbody = el("tbody");
+    if (state.rounds.length === 0) {
+      tbody.append(el("tr", null,
+        el("td", { colspan: state.players.length + 2, class: "hint" }, `Waiting for ${state.players[state.currentPresident]}'s first nomination.`)
+      ));
+    } else {
+      for (const r of state.rounds) {
+        if (r.chaos) {
+          tbody.append(el("tr", { class: `chaos-row ${r.policy === "liberal" ? "lib" : ""}` },
+            el("td", { colspan: state.players.length + 2 },
+              `⚡ CHAOS · ${r.policy === "liberal" ? "🟦 Liberal" : "🟥 Fascist"} Policy`
+            )
+          ));
+          continue;
+        }
+
+        const jaSet = r.ja ? new Set(r.ja) : null;
+        const cells = state.players.map((_, i) => {
+          const isGov = i === r.president || i === r.chancellor;
+          let mark = "·";
+          if (jaSet) {
+            // If player was already dead before vote, show empty; otherwise show Ja/Nein
+            mark = jaSet.has(i) ? "🟢" : "🔴";
+          }
+          const prefix = i === r.president ? "👑" : i === r.chancellor ? "🏛️" : "";
+          return el("td", { class: isGov ? "gov" : "" }, `${prefix}${mark}`);
+        });
+
+        let out = "…";
+        if (r.passed === false) out = "❌";
+        else if (r.vetoed) out = "🚫";
+        else if (r.policy) {
+          const pol = r.policy === "liberal" ? "🟦" : "🟥";
+          const pwr = r.power ? POWER_INFO[r.power].icon : "";
+          out = `${pol}${pwr}`;
+        } else if (r.passed === true) {
+          out = "✓";
+        }
+
+        tbody.append(el("tr", null,
+          el("td", { class: "rno" }, `${r.isSpecialElection ? "⚡" : ""}${r.number}`),
+          ...cells,
+          el("td", { class: "res" }, out)
+        ));
+
+        const notes = [];
+        const fmtCards = (c) => c.replace(/L/g, "🟦").replace(/F/g, "🟥");
+        if (r.chancellorClaim) notes.push(`🏛️ ${fmtCards(r.chancellorClaim)}`);
+        if (r.presidentClaim) notes.push(`👑 ${fmtCards(r.presidentClaim)}`);
+        if (r.power && r.powerTarget !== null) {
+          const tName = state.players[r.powerTarget];
+          if (r.power === "investigate") {
+            const c = r.powerClaim === "liberal" ? "→🟦" : r.powerClaim === "fascist" ? "→🟥" : "";
+            notes.push(`🔍 ${tName}${c}`);
+          } else if (r.power === "execute") {
+            notes.push(`💀 ${tName}`);
+          } else if (r.power === "special_election") {
+            notes.push(`⚡ ${tName}`);
+          }
+        }
+        if (notes.length > 0) {
+          tbody.append(el("tr", { class: "note-row" },
+            el("td", { colspan: state.players.length + 2 }, notes.join("  ·  "))
+          ));
+        }
+      }
+    }
+
+    const grid = el("div", { class: "grid-wrap" },
+      el("table", { class: "grid" }, el("thead", null, headRow), tbody)
+    );
+
+    container.replaceChildren(boards, grid);
+  }
+
+  function render() {
+    const state = Game.replay(events);
+    document.getElementById("btn-undo").disabled = events.length === 0;
+    renderContext(state);
+    renderCapture();
+    renderReview();
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
